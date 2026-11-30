@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JORGINI SURVIVORS - MULTIMODE EDITION</title>
+    <style>
+        @import url('https://googleapis.com');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background-color: #090212;
+            color: white;
+            font-family: 'Comic Neue', cursive, sans-serif;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 15px 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        #xpBarContainer {
+            width: 100%;
+            height: 18px;
+            background: #222;
+            border: 3px solid #00ffff;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 0 15px #00ffff;
+        }
+
+        #xpBar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #ff00ff, #00ffff);
+            transition: width 0.2s;
+        }
+
+        #stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 24px;
+            text-shadow: 2px 2px 0 #000, 0 0 10px #ff00ff;
+        }
+
+        #bossHud {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            margin-top: 5px;
+        }
+
+        #bossName {
+            font-family: 'Bungee Spice', cursive;
+            font-size: 24px;
+            text-shadow: 2px 2px 0 #000;
+            margin-bottom: 4px;
+        }
+
+        #bossBarContainer {
+            width: 70%;
+            max-width: 600px;
+            height: 22px;
+            background: #200;
+            border: 3px solid #ff0000;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 0 20px #ff0000;
+        }
+
+        #bossBar {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #ff0000, #ff8800);
+            transition: width 0.1s;
+        }
+
+        #gameCanvas {
+            display: block;
+            background: #120424;
+        }
+
+        .modal {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            text-align: center;
+            padding: 20px;
+        }
+
+        h1 {
+            font-family: 'Bungee Spice', cursive;
+            font-size: 50px;
+            margin-bottom: 12px;
+            animation: pulse 0.8s infinite alternate;
+        }
+
+        @keyframes pulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.05); }
+        }
+
+        p {
+            font-size: 21px;
+            max-width: 700px;
+            margin-bottom: 20px;
+            color: #00ffff;
+        }
+
+        #modeGrid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            max-width: 750px;
+            width: 100%;
+        }
+
+        .mode-btn {
+            background: #1a0633;
+            border: 3px solid #00ffff;
+            border-radius: 18px;
+            padding: 16px;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: white;
+            font-family: 'Comic Neue', cursive, sans-serif;
+        }
+
+        .mode-btn:hover {
+            transform: scale(1.04);
+            border-color: #ff00ff;
+            box-shadow: 0 0 20px #ff00ff;
+            background: #2b0954;
+        }
+
+        .mode-btn h2 {
+            font-family: 'Bungee Spice', cursive;
+            font-size: 26px;
+            margin-bottom: 5px;
+        }
+
+        .mode-btn span {
+            font-size: 16px;
+            color: #ffff00;
+            display: block;
+        }
+
+        #upgradeOptions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 15px;
+            max-width: 800px;
+        }
+
+        .upgrade-card {
+            background: #1f083d;
+            border: 3px solid #00ffff;
+            border-radius: 15px;
+            padding: 20px;
+            width: 230px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .upgrade-card:hover {
+            transform: translateY(-8px);
+            border-color: #ff00ff;
+            box-shadow: 0 0 20px #ff00ff;
+        }
+
+        .upgrade-card h3 {
+            color: #ffff00;
+            font-size: 22px;
+            margin-bottom: 10px;
+        }
+
+        .upgrade-card p {
+            font-size: 16px;
+            margin-bottom: 0;
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="hud">
+        <div id="xpBarContainer"><div id="xpBar"></div></div>
+        <div id="stats">
+            <div>NIVEL FLOW: <span id="lvlText">1</span></div>
+            <div>TIEMPO: <span id="timeText">00:00</span> / <span id="maxTimeText">10:00</span></div>
+            <div>BAJAS CRINGE: <span id="killsText">0</span></div>
+        </div>
+        <div id="bossHud">
+            <div id="bossName">JEFE EN CAMINO</div>
+            <div id="bossBarContainer"><div id="bossBar"></div></div>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Pantalla de Inicio con 4 Modos -->
+    <div id="startModal" class="modal">
+        <h1>JORGINI SURVIVORS</h1>
+        <p>¡Esquiva los disparos enemigos y sobrevive hasta el Jefe Final!<br>
+        Muévete con <strong>WASD</strong> o <strong>Flechas</strong>. Elige tu duración:</p>
+        
+        <div id="modeGrid">
+            <div class="mode-btn" onclick="startGame(5)">
+                <h2>⚡ 5 MINUTOS</h2>
+                <span>Jefe Final: 🤡 EL HATER SUPREMO</span>
+            </div>
+            <div class="mode-btn" onclick="startGame(7)">
+                <h2>🔥 7 MINUTOS</h2>
+                <span>Jefe Final: 🗿 PABLO AURA ABSOLUTO</span>
+            </div>
+            <div class="mode-btn" onclick="startGame(10)">
+                <h2>💀 10 MINUTOS</h2>
+                <span>Jefe Final: 👹 DON CHAMBA SUPREMO</span>
+            </div>
+            <div class="mode-btn" onclick="startGame(15)">
+                <h2>👑 15 MINUTOS</h2>
+                <span>Jefe Final: 👁️ DIOS DEL CRINGE ETERNO</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pantalla de Subida de Nivel -->
+    <div id="levelUpModal" class="modal" style="display: none;">
+        <h1>¡SUBIDA DE AURA!</h1>
+        <p>Elige un paso prohibido nuevo:</p>
+        <div id="upgradeOptions"></div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playTone(freq, type, duration, vol = 0.1) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.5, audioCtx.currentTime + duration);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        let state = 'MENU';
+        let frame = 0;
+        let seconds = 0;
+        let selectedMinutes = 10;
+        let maxSeconds = 600;
+        let kills = 0;
+        let finalBossSpawned = false;
+        let camera = { x: 0, y: 0 };
+
+        const player = {
+            x: 0,
+            y: 0,
+            hp: 100,
+            maxHp: 100,
+            speed: 4.5,
+            xp: 0,
+            maxXp: 50,
+            level: 1,
+            fireRate: 45,
+            damage: 25,
+            projectiles: 1,
+            projSpeed: 9,
+            auraRadius: 0,
+            auraDamage: 2,
+            orbitals: 0
+        };
+
+        const keys = {};
+        window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+        window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+        let enemies = [];
+        let bullets = [];
+        let enemyBullets = [];
+        let gems = [];
+        let texts = [];
+        const enemyTypes = [
+            { emoji: '🥦', hp: 30, speed: 1.8, size: 32, xp: 15, ranged: false },
+            { emoji: '⏰', hp: 50, speed: 2.3, size: 35, xp: 25, ranged: false },
+            { emoji: '🤡', hp: 45, speed: 1.5, size: 36, xp: 30, ranged: true, shootCd: 170, bulletEmoji: '🍅' },
+            { emoji: '💼', hp: 120, speed: 1.3, size: 48, xp: 50, ranged: false },
+            { emoji: '📱', hp: 65, speed: 1.9, size: 36, xp: 40, ranged: true, shootCd: 140, bulletEmoji: '👎' },
+            { emoji: '📉', hp: 25, speed: 3.2, size: 28, xp: 20, ranged: false }
+        ];
+
+        const miniBosses = [
+            { name: "🥦 REY BRÓCOLI", emoji: "🥦", hp: 600, speed: 2.1, size: 75 },
+            { name: "✨ PABLO AURA ✨", emoji: "🗿", hp: 1400, speed: 2.6, size: 90 },
+            { name: "⏰ DESPERTADOR DEL LUNES", emoji: "⏰", hp: 2000, speed: 2.5, size: 80 },
+            { name: "📉 EL CRASH DE LA BOLSA", emoji: "📉", hp: 2800, speed: 2.8, size: 85 },
+            { name: "📚 EXAMEN SORPRESA", emoji: "📚", hp: 3600, speed: 2.2, size: 85 },
+            { name: "✨ PABLO AURA (MODO SIGMA) ✨", emoji: "🗿", hp: 5200, speed: 2.8, size: 100 },
+            { name: "💼 MALETÍN CORPORATIVO", emoji: "💼", hp: 6500, speed: 2.0, size: 90 },
+            { name: "🛑 POLICÍA DEL CRINGE", emoji: "🛑", hp: 8000, speed: 2.6, size: 95 },
+            { name: "🏢 LA OFICINA SUPREMA", emoji: "🏢", hp: 10500, speed: 1.9, size: 105 }
+        ];
+
+        const finalBossByMode = {
+            5: { name: "🤡 EL HATER SUPREMO (JEFE FINAL 5M)", emoji: "🤡", hp: 11000, speed: 2.5, size: 120, bullet: "🍅", pattern: "FAN" },
+            7: { name: "🗿 PABLO AURA ABSOLUTO (JEFE FINAL 7M)", emoji: "🗿", hp: 18000, speed: 2.7, size: 130, bullet: "✨", pattern: "SPIRAL" },
+            10: { name: "👹 DON CHAMBA SUPREMO (JEFE FINAL 10M)", emoji: "👹", hp: 28000, speed: 2.4, size: 135, bullet: "📄", pattern: "RING" },
+            15: { name: "👁️ DIOS DEL CRINGE ETERNO (JEFE FINAL 15M)", emoji: "👁️", hp: 50000, speed: 2.6, size: 150, bullet: "💀", pattern: "CHAOS" }
+        };
+
+        const upgradesPool = [
+            { name: "🎵 Notas Turbo", desc: "+1 proyectil musical por disparo", apply: () => player.projectiles++ },
+            { name: "🔥 Ritmo Frenético", desc: "Atacas un 25% más rápido", apply: () => player.fireRate = Math.max(10, Math.floor(player.fireRate * 0.75)) },
+            { name: "🍝 Espagueti Orbital", desc: "Añade una pasta giratoria protectora", apply: () => player.orbitals++ },
+            { name: "🪩 Aura Discoteca", desc: "Crea o amplía un campo de daño alrededor", apply: () => { player.auraRadius += 55; player.auraDamage += 1.5; } },
+            { name: "👟 Zapatillas Neón", desc: "+20% velocidad de movimiento", apply: () => player.speed *= 1.2 },
+            { name: "🍕 Pizza Curativa", desc: "Restaura toda la vida y +20 HP máx", apply: () => { player.maxHp += 20; player.hp = player.maxHp; } },
+            { name: "💥 Bajo Potente", desc: "+40% de daño en tus ondas", apply: () => player.damage = Math.floor(player.damage * 1.4) }
+        ];
+        function spawnEnemy() {
+            if (enemies.length >= 350) return;
+
+            const hordeSize = 4 + Math.floor(seconds / 40);
+            const dist = Math.max(canvas.width, canvas.height) * 0.65;
+
+            for (let i = 0; i < hordeSize; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const typeIndex = Math.min(enemyTypes.length - 1, Math.floor(Math.random() * (1 + seconds / 45)));
+                const base = enemyTypes[typeIndex];
+                const scale = 1 + (seconds / 90);
+
+                enemies.push({
+                    x: player.x + Math.cos(angle) * (dist + Math.random() * 90),
+                    y: player.y + Math.sin(angle) * (dist + Math.random() * 90),
+                    hp: base.hp * scale,
+                    maxHp: base.hp * scale,
+                    speed: base.speed * (0.9 + Math.random() * 0.25),
+                    emoji: base.emoji,
+                    size: base.size,
+                    xp: base.xp,
+                    ranged: base.ranged || false,
+                    shootCd: base.shootCd || 150,
+                    shootTimer: Math.floor(Math.random() * 120),
+                    bulletEmoji: base.bulletEmoji || '💢',
+                    isBoss: false,
+                    isFinalBoss: false,
+                    hitFlash: 0
+                });
+            }
+        }
+
+        function spawnBoss(minute) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = Math.max(canvas.width, canvas.height) * 0.55;
+            const template = miniBosses[(minute - 1) % miniBosses.length];
+            const scale = 1 + (minute * 0.12);
+
+            playTone(150, 'sawtooth', 0.6, 0.25);
+            addText(`⚠️ ¡APARECE ${template.name}! ⚠️`, player.x, player.y - 120, '#ff0000');
+
+            enemies.push({
+                x: player.x + Math.cos(angle) * dist,
+                y: player.y + Math.sin(angle) * dist,
+                name: template.name,
+                hp: Math.floor(template.hp * scale),
+                maxHp: Math.floor(template.hp * scale),
+                speed: template.speed,
+                emoji: template.emoji,
+                size: template.size,
+                xp: 350 * minute,
+                isBoss: true,
+                isFinalBoss: false,
+                hitFlash: 0
+            });
+        }
+
+        function spawnFinalBoss() {
+            finalBossSpawned = true;
+            enemies = enemies.filter(e => e.isBoss);
+
+            const bossData = finalBossByMode[selectedMinutes];
+            const angle = -Math.PI / 2;
+            const dist = 350;
+
+            playTone(90, 'sawtooth', 1.2, 0.35);
+            addText(`🚨 ¡${bossData.name}! 🚨`, player.x, player.y - 140, '#ff00ff');
+
+            enemies.push({
+                x: player.x + Math.cos(angle) * dist,
+                y: player.y + Math.sin(angle) * dist,
+                name: bossData.name,
+                hp: bossData.hp,
+                maxHp: bossData.hp,
+                speed: bossData.speed,
+                emoji: bossData.emoji,
+                size: bossData.size,
+                bulletEmoji: bossData.bullet,
+                pattern: bossData.pattern,
+                xp: 5000,
+                isBoss: true,
+                isFinalBoss: true,
+                hitFlash: 0
+            });
+        }
+
+        function addText(txt, x, y, color = '#fff') {
+            texts.push({ txt, x, y, color, life: 55 });
+        }
+
+        function shootNearest() {
+            if (enemies.length === 0) return;
+
+            let sorted = [...enemies].sort((a, b) => 
+                Math.hypot(a.x - player.x, a.y - player.y) - Math.hypot(b.x - player.x, b.y - player.y)
+            );
+
+            playTone(440, 'triangle', 0.1, 0.05);
+
+            for (let i = 0; i < player.projectiles; i++) {
+                const target = sorted[i % sorted.length];
+                const baseAngle = Math.atan2(target.y - player.y, target.x - player.x);
+                const spread = (i - (player.projectiles - 1) / 2) * 0.15;
+                
+                bullets.push({
+                    x: player.x,
+                    y: player.y,
+                    vx: Math.cos(baseAngle + spread) * player.projSpeed,
+                    vy: Math.sin(baseAngle + spread) * player.projSpeed,
+                    life: 80,
+                    emoji: ['🎵', '🎶', '🔥', '💃'][Math.floor(Math.random() * 4)]
+                });
+            }
+        }
+
+        function triggerLevelUp() {
+            state = 'LEVELUP';
+            playTone(600, 'sine', 0.4, 0.2);
+            const container = document.getElementById('upgradeOptions');
+            container.innerHTML = '';
+
+            const shuffled = [...upgradesPool].sort(() => 0.5 - Math.random()).slice(0, 3);
+            
+            shuffled.forEach(upg => {
+                const card = document.createElement('div');
+                card.className = 'upgrade-card';
+                card.innerHTML = `<h3>${upg.name}</h3><p>${upg.desc}</p>`;
+                card.onclick = () => {
+                    upg.apply();
+                    document.getElementById('levelUpModal').style.display = 'none';
+                    state = 'PLAYING';
+                };
+                container.appendChild(card);
+            });
+
+            document.getElementById('levelUpModal').style.display = 'flex';
+        }
+        function update() {
+            if (state !== 'PLAYING') return;
+            frame++;
+
+            if (frame % 60 === 0 && seconds < maxSeconds) {
+                seconds++;
+                const mins = String(Math.floor(seconds / 60)).padStart(2, '0');
+                const secs = String(seconds % 60).padStart(2, '0');
+                document.getElementById('timeText').innerText = `${mins}:${secs}`;
+
+                if (seconds % 60 === 0 && seconds < maxSeconds) {
+                    spawnBoss(seconds / 60);
+                }
+
+                if (seconds === maxSeconds && !finalBossSpawned) {
+                    spawnFinalBoss();
+                }
+            }
+
+            let dx = 0, dy = 0;
+            if (keys['w'] || keys['arrowup']) dy -= 1;
+            if (keys['s'] || keys['arrowdown']) dy += 1;
+            if (keys['a'] || keys['arrowleft']) dx -= 1;
+            if (keys['d'] || keys['arrowright']) dx += 1;
+
+            if (dx !== 0 || dy !== 0) {
+                const len = Math.hypot(dx, dy);
+                player.x += (dx / len) * player.speed;
+                player.y += (dy / len) * player.speed;
+            }
+
+            camera.x = player.x - canvas.width / 2;
+            camera.y = player.y - canvas.height / 2;
+
+            if (frame % player.fireRate === 0) shootNearest();
+
+            if (seconds < maxSeconds) {
+                const spawnRate = Math.max(4, 20 - Math.floor(seconds / 20));
+                if (frame % spawnRate === 0) spawnEnemy();
+            }
+
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                let b = bullets[i];
+                b.x += b.vx;
+                b.y += b.vy;
+                b.life--;
+                if (b.life <= 0) bullets.splice(i, 1);
+            }
+
+            for (let i = enemyBullets.length - 1; i >= 0; i--) {
+                let eb = enemyBullets[i];
+                eb.x += eb.vx;
+                eb.y += eb.vy;
+                eb.life--;
+
+                if (Math.hypot(eb.x - player.x, eb.y - player.y) < 22) {
+                    player.hp -= eb.dmg || 10;
+                    playTone(100, 'square', 0.12, 0.12);
+                    enemyBullets.splice(i, 1);
+                    if (player.hp <= 0) gameOver();
+                    continue;
+                }
+
+                if (eb.life <= 0) enemyBullets.splice(i, 1);
+            }
+
+            let orbitalCoords = [];
+            for (let o = 0; o < player.orbitals; o++) {
+                const ang = (frame * 0.06) + (o * (Math.PI * 2 / player.orbitals));
+                orbitalCoords.push({
+                    x: player.x + Math.cos(ang) * 95,
+                    y: player.y + Math.sin(ang) * 95
+                });
+            }
+            let activeBoss = null;
+
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                let e = enemies[i];
+                if (e.isBoss) activeBoss = e;
+
+                const distToPlayer = Math.hypot(player.y - e.y, player.x - e.x);
+                const ang = Math.atan2(player.y - e.y, player.x - e.x);
+
+                if (e.ranged && distToPlayer < 260) {
+                    e.x += Math.cos(ang) * (e.speed * 0.2);
+                    e.y += Math.sin(ang) * (e.speed * 0.2);
+                } else {
+                    e.x += Math.cos(ang) * e.speed;
+                    e.y += Math.sin(ang) * e.speed;
+                }
+
+                if (e.hitFlash > 0) e.hitFlash--;
+
+                if (e.ranged && !e.isBoss) {
+                    e.shootTimer++;
+                    if (e.shootTimer >= e.shootCd && distToPlayer < 550 && enemyBullets.length < 150) {
+                        e.shootTimer = 0;
+                        enemyBullets.push({
+                            x: e.x,
+                            y: e.y,
+                            vx: Math.cos(ang) * 4.2,
+                            vy: Math.sin(ang) * 4.2,
+                            life: 140,
+                            dmg: 8,
+                            emoji: e.bulletEmoji
+                        });
+                    }
+                }
+
+                if (e.isBoss) {
+                    const bossInterval = e.isFinalBoss ? 55 : 105;
+                    if (frame % bossInterval === 0) {
+                        if (e.isFinalBoss) {
+                            if (e.pattern === "FAN") {
+                                for (let k = -3; k <= 3; k++) {
+                                    enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(ang + k * 0.18) * 6, vy: Math.sin(ang + k * 0.18) * 6, life: 160, dmg: 14, emoji: e.bulletEmoji });
+                                }
+                            } else if (e.pattern === "SPIRAL") {
+                                for (let k = 0; k < 6; k++) {
+                                    const sAng = (k * Math.PI / 3) + (frame * 0.04);
+                                    enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(sAng) * 5.8, vy: Math.sin(sAng) * 5.8, life: 170, dmg: 15, emoji: e.bulletEmoji });
+                                }
+                            } else if (e.pattern === "RING") {
+                                for (let k = 0; k < 10; k++) {
+                                    const rAng = (k * (Math.PI * 2 / 10)) + (frame * 0.01);
+                                    enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(rAng) * 5.5, vy: Math.sin(rAng) * 5.5, life: 170, dmg: 16, emoji: e.bulletEmoji });
+                                }
+                            } else if (e.pattern === "CHAOS") {
+                                for (let k = 0; k < 14; k++) {
+                                    const cAng = (k * (Math.PI * 2 / 14)) + Math.sin(frame * 0.05);
+                                    enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(cAng) * 6.5, vy: Math.sin(cAng) * 6.5, life: 180, dmg: 18, emoji: e.bulletEmoji });
+                                }
+                            }
+                        } else {
+                            const isPablo = e.name.includes("PABLO AURA");
+                            const count = isPablo ? 5 : 3;
+                            for (let k = 0; k < count; k++) {
+                                const spread = ang + (k - Math.floor(count / 2)) * 0.22;
+                                enemyBullets.push({
+                                    x: e.x,
+                                    y: e.y,
+                                    vx: Math.cos(spread) * (isPablo ? 6 : 5),
+                                    vy: Math.sin(spread) * (isPablo ? 6 : 5),
+                                    life: 160,
+                                    dmg: 12,
+                                    emoji: isPablo ? '✨' : '💢'
+                                });
+                            }
+                        }
+                    }
+                }
+
+                if (player.auraRadius > 0 && frame % 15 === 0) {
+                    if (distToPlayer < player.auraRadius + e.size / 2) {
+                        e.hp -= player.auraDamage;
+                        e.hitFlash = 4;
+                    }
+                }
+
+                orbitalCoords.forEach(oc => {
+                    if (Math.hypot(e.x - oc.x, e.y - oc.y) < 30 + e.size / 2) {
+                        e.hp -= player.damage * 0.2;
+                        e.hitFlash = 3;
+                    }
+                });
+
+                for (let j = bullets.length - 1; j >= 0; j--) {
+                    let b = bullets[j];
+                    if (Math.hypot(e.x - b.x, e.y - b.y) < e.size / 2 + 15) {
+                        e.hp -= player.damage;
+                        e.hitFlash = 5;
+                        addText(player.damage, e.x, e.y - 20, '#ffff00');
+                        bullets.splice(j, 1);
+                        break;
+                    }
+                }
+
+                if (e.hp <= 0) {
+                    kills++;
+                    document.getElementById('killsText').innerText = kills;
+
+                    if (e.isFinalBoss) {
+                        victory();
+                        return;
+                    }
+
+                    const dropCount = e.isBoss ? 12 : 1;
+                    for (let d = 0; d < dropCount; d++) {
+                        gems.push({
+                            x: e.x + (Math.random() - 0.5) * (e.isBoss ? 90 : 10),
+                            y: e.y + (Math.random() - 0.5) * (e.isBoss ? 90 : 10),
+                            xp: e.xp / dropCount
+                        });
+                    }
+
+                    if (e.isBoss) {
+                        playTone(700, 'triangle', 0.5, 0.25);
+                        addText(`¡${e.name} DERROTADO!`, e.x, e.y, '#00ff00');
+                    }
+
+                    enemies.splice(i, 1);
+                    continue;
+                }
+
+                if (distToPlayer < e.size / 2 + 20) {
+                    player.hp -= e.isBoss ? 1.2 : 0.6;
+                    if (player.hp <= 0) gameOver();
+                }
+            }
+
+            const bossHud = document.getElementById('bossHud');
+            if (activeBoss) {
+                bossHud.style.display = 'flex';
+                document.getElementById('bossName').innerText = activeBoss.name;
+                document.getElementById('bossBar').style.width = `${Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100)}%`;
+            } else {
+                bossHud.style.display = 'none';
+            }
+
+            for (let i = gems.length - 1; i >= 0; i--) {
+                let g = gems[i];
+                const dist = Math.hypot(g.x - player.x, g.y - player.y);
+                
+                if (dist < 140) {
+                    g.x += (player.x - g.x) * 0.14;
+                    g.y += (player.y - g.y) * 0.14;
+                }
+
+                if (dist < 30) {
+                    player.xp += g.xp;
+                    playTone(800, 'sine', 0.08, 0.05);
+                    gems.splice(i, 1);
+
+                    if (player.xp >= player.maxXp) {
+                        player.xp -= player.maxXp;
+                        player.level++;
+                        player.maxXp = Math.floor(player.maxXp * 1.35);
+                        document.getElementById('lvlText').innerText = player.level;
+                        triggerLevelUp();
+                    }
+                    document.getElementById('xpBar').style.width = `${(player.xp / player.maxXp) * 100}%`;
+                }
+            }
+
+            for (let i = texts.length - 1; i >= 0; i--) {
+                texts[i].y -= 1;
+                texts[i].life--;
+                if (texts[i].life <= 0) texts.splice(i, 1);
+            }
+        }
+        function drawJorginiWorld(x, y) {
+            ctx.save();
+            ctx.translate(x, y);
+
+            if (player.auraRadius > 0) {
+                ctx.beginPath();
+                ctx.arc(0, 0, player.auraRadius, 0, Math.PI * 2);
+                ctx.fillStyle = `hsla(${(frame * 4) % 360}, 100%, 50%, 0.18)`;
+                ctx.fill();
+                ctx.strokeStyle = `hsla(${(frame * 4) % 360}, 100%, 50%, 0.6)`;
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            }
+
+            const bounce = Math.sin(frame * 0.25) * 5;
+            ctx.translate(0, bounce);
+
+            ctx.strokeStyle = '#00ffff';
+            ctx.lineWidth = 6;
+            const leg = Math.sin(frame * 0.3) * 12;
+            ctx.beginPath(); ctx.moveTo(-8, 10); ctx.lineTo(-14 + leg, 32); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(8, 10); ctx.lineTo(14 - leg, 32); ctx.stroke();
+
+            ctx.fillStyle = `hsl(${(frame * 6) % 360}, 90%, 55%)`;
+            ctx.fillRect(-14, -15, 28, 30);
+
+            ctx.strokeStyle = '#ff00ff';
+            const arm = Math.cos(frame * 0.3) * 18;
+            ctx.beginPath(); ctx.moveTo(-14, -8); ctx.lineTo(-32, -8 + arm); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(14, -8); ctx.lineTo(32, -8 - arm); ctx.stroke();
+
+            ctx.font = '36px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('😎', 0, -28);
+
+            ctx.fillStyle = '#333';
+            ctx.fillRect(-25, 42, 50, 7);
+            ctx.fillStyle = '#00ff00';
+            ctx.fillRect(-25, 42, 50 * Math.max(0, player.hp / player.maxHp), 7);
+
+            ctx.restore();
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+            ctx.translate(-camera.x, -camera.y);
+
+            const gridSize = 100;
+            const startX = Math.floor(camera.x / gridSize) * gridSize;
+            const startY = Math.floor(camera.y / gridSize) * gridSize;
+            ctx.strokeStyle = finalBossSpawned ? 'rgba(255, 0, 0, 0.25)' : 'rgba(255, 0, 255, 0.15)';
+            ctx.lineWidth = 2;
+
+            for (let x = startX; x < camera.x + canvas.width + gridSize; x += gridSize) {
+                ctx.beginPath(); ctx.moveTo(x, camera.y); ctx.lineTo(x, camera.y + canvas.height); ctx.stroke();
+            }
+            for (let y = startY; y < camera.y + canvas.height + gridSize; y += gridSize) {
+                ctx.beginPath(); ctx.moveTo(camera.x, y); ctx.lineTo(camera.x + canvas.width, y); ctx.stroke();
+            }
+
+            ctx.font = '22px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            gems.forEach(g => ctx.fillText('🍕', g.x, g.y));
+
+            enemies.forEach(e => {
+                ctx.save();
+                ctx.translate(e.x, e.y);
+                
+                if (e.isBoss) {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, e.size * 0.65, 0, Math.PI * 2);
+                    const isPablo = e.name && e.name.includes("PABLO AURA");
+                    ctx.fillStyle = e.isFinalBoss 
+                        ? 'rgba(255, 0, 0, 0.35)' 
+                        : (isPablo ? 'rgba(0, 255, 255, 0.3)' : 'rgba(255, 140, 0, 0.25)');
+                    ctx.fill();
+                }
+
+                if (e.hitFlash > 0) ctx.filter = 'brightness(300%)';
+                ctx.font = `${e.size}px Arial`;
+                ctx.fillText(e.emoji, 0, 0);
+                ctx.restore();
+            });
+
+            drawJorginiWorld(player.x, player.y);
+
+            for (let o = 0; o < player.orbitals; o++) {
+                const ang = (frame * 0.06) + (o * (Math.PI * 2 / player.orbitals));
+                const ox = player.x + Math.cos(ang) * 95;
+                const oy = player.y + Math.sin(ang) * 95;
+                ctx.font = '30px Arial';
+                ctx.fillText('🍝', ox, oy);
+            }
+
+            bullets.forEach(b => {
+                ctx.font = '24px Arial';
+                ctx.fillText(b.emoji, b.x, b.y);
+            });
+
+            enemyBullets.forEach(eb => {
+                ctx.font = '24px Arial';
+                ctx.fillText(eb.emoji, eb.x, eb.y);
+            });
+
+            texts.forEach(t => {
+                ctx.font = 'bold 20px Comic Neue';
+                ctx.fillStyle = t.color;
+                ctx.fillText(t.txt, t.x, t.y);
+            });
+
+            ctx.restore();
+        }
+
+        function loop() {
+            update();
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        function renderModeSelector(title, subtitle) {
+            const modal = document.getElementById('startModal');
+            modal.innerHTML = `
+                <h1>${title}</h1>
+                <p>${subtitle}</p>
+                <div id="modeGrid">
+                    <div class="mode-btn" onclick="startGame(5)">
+                        <h2>⚡ 5 MINUTOS</h2>
+                        <span>Jefe Final: 🤡 EL HATER SUPREMO</span>
+                    </div>
+                    <div class="mode-btn" onclick="startGame(7)">
+                        <h2>🔥 7 MINUTOS</h2>
+                        <span>Jefe Final: 🗿 PABLO AURA ABSOLUTO</span>
+                    </div>
+                    <div class="mode-btn" onclick="startGame(10)">
+                        <h2>💀 10 MINUTOS</h2>
+                        <span>Jefe Final: 👹 DON CHAMBA SUPREMO</span>
+                    </div>
+                    <div class="mode-btn" onclick="startGame(15)">
+                        <h2>👑 15 MINUTOS</h2>
+                        <span>Jefe Final: 👁️ DIOS DEL CRINGE ETERNO</span>
+                    </div>
+                </div>
+            `;
+            modal.style.display = 'flex';
+        }
+
+        function startGame(mins = 10) {
+            selectedMinutes = mins;
+            maxSeconds = mins * 60;
+
+            player.x = 0; player.y = 0;
+            player.hp = 100; player.maxHp = 100;
+            player.xp = 0; player.maxXp = 50; player.level = 1;
+            player.speed = 4.5; player.fireRate = 45; player.damage = 25;
+            player.projectiles = 1; player.auraRadius = 0; player.orbitals = 0;
+            
+            enemies = []; bullets = []; enemyBullets = []; gems = []; texts = [];
+            seconds = 0; kills = 0; frame = 0; finalBossSpawned = false;
+            
+            document.getElementById('lvlText').innerText = '1';
+            document.getElementById('killsText').innerText = '0';
+            document.getElementById('timeText').innerText = '00:00';
+            document.getElementById('maxTimeText').innerText = `${String(mins).padStart(2, '0')}:00`;
+            document.getElementById('xpBar').style.width = '0%';
+            document.getElementById('bossHud').style.display = 'none';
+            document.getElementById('startModal').style.display = 'none';
+            
+            state = 'PLAYING';
+        }
+
+        function gameOver() {
+            state = 'GAMEOVER';
+            playTone(120, 'sawtooth', 0.6, 0.3);
+            renderModeSelector(
+                "¡FIN DEL FLOW!",
+                `Aguantaste <strong>${document.getElementById('timeText').innerText}</strong> (Modo ${selectedMinutes}m) | Bajas: <strong>${kills}</strong>.<br>Elige modo para volver a bailar:`
+            );
+        }
+
+        function victory() {
+            state = 'VICTORY';
+            playTone(523, 'sine', 0.2, 0.2);
+            setTimeout(() => playTone(659, 'sine', 0.2, 0.2), 150);
+            setTimeout(() => playTone(784, 'sine', 0.5, 0.3), 300);
+
+            const bossName = finalBossByMode[selectedMinutes].name;
+            renderModeSelector(
+                "🏆 ¡VICTORIA BRAINROT! 🏆",
+                `¡Derrotaste a <strong>${bossName}</strong> en el modo de ${selectedMinutes} minutos!<br>Nivel alcanzado: <strong>${player.level}</strong> | Bajas: <strong>${kills}</strong>`
+            );
+        }
+
+        loop();
+    </script>
+</body>
+</html>
