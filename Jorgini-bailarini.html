@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JORGINI BAILARINI - BRAINROT EDITION</title>
+    <style>
+        @import url('https://googleapis.com');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background-color: #111;
+            color: white;
+            font-family: 'Comic Neue', cursive, sans-serif;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            animation: bgPulse 4s infinite alternate;
+        }
+
+        @keyframes bgPulse {
+            0% { background-color: #1a0033; }
+            50% { background-color: #33001a; }
+            100% { background-color: #002233; }
+        }
+
+        #ui {
+            position: absolute;
+            top: 15px;
+            width: 90%;
+            max-width: 800px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 28px;
+            z-index: 10;
+            text-shadow: 2px 2px 0 #ff00ff, -2px -2px 0 #00ffff;
+        }
+
+        #gameCanvas {
+            border: 6px solid #ff00ff;
+            border-radius: 15px;
+            box-shadow: 0 0 30px #00ffff, inset 0 0 20px #ff00ff;
+            background: radial-gradient(circle, #2a0845 0%, #090212 100%);
+            cursor: none;
+        }
+
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            text-align: center;
+            padding: 20px;
+        }
+
+        h1 {
+            font-family: 'Bungee Spice', cursive;
+            font-size: 55px;
+            margin-bottom: 10px;
+            animation: shake 0.5s infinite;
+        }
+
+        @keyframes shake {
+            0% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(2deg) scale(1.05); }
+            50% { transform: rotate(0deg) scale(1); }
+            75% { transform: rotate(-2deg) scale(1.05); }
+            100% { transform: rotate(0deg) scale(1); }
+        }
+
+        p {
+            font-size: 22px;
+            max-width: 600px;
+            margin-bottom: 25px;
+            color: #00ffff;
+        }
+
+        button {
+            font-family: 'Bungee Spice', cursive;
+            font-size: 30px;
+            padding: 15px 40px;
+            border: 4px solid #fff;
+            border-radius: 50px;
+            background: linear-gradient(45deg, #ff00ff, #00ffff);
+            cursor: pointer;
+            transition: transform 0.1s;
+            box-shadow: 0 0 20px #ff00ff;
+        }
+
+        button:hover {
+            transform: scale(1.1);
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui">
+        <div>AURA: <span id="score">0</span></div>
+        <div id="comboText" style="color: #ffff00;">FLOW: x1</div>
+        <div>VIDAS: <span id="lives">❤️❤️❤️</span></div>
+    </div>
+
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+    <div id="overlay">
+        <h1>JORGINI BAILARINI</h1>
+        <p>¡Mueve a Jorgini con el ratón o las flechas!<br>
+        Atrapa 🍕🍝🕺🎵 para subir tu AURA.<br>
+        ¡Esquiva 🥦⏰📉 (el brócoli y la pala) o perderás el ritmo!</p>
+        <button id="startBtn">¡A BAILAR!</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const overlay = document.getElementById('overlay');
+        const startBtn = document.getElementById('startBtn');
+        const scoreEl = document.getElementById('score');
+        const comboEl = document.getElementById('comboText');
+        const livesEl = document.getElementById('lives');
+
+        let gameRunning = false;
+        let score = 0;
+        let combo = 1;
+        let lives = 3;
+        let frameCount = 0;
+        let screenShake = 0;
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+            if (type === 'good') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(300 + (combo * 30), now);
+                osc.frequency.exponentialRampToValueAtTime(800 + (combo * 40), now + 0.15);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            } else if (type === 'bad') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.linearRampToValueAtTime(40, now + 0.3);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            }
+        }
+
+        const jorgini = {
+            x: canvas.width / 2,
+            y: canvas.height - 90,
+            width: 70,
+            height: 90,
+            speed: 10
+        };
+
+        const keys = {};
+        window.addEventListener('keydown', e => keys[e.key] = true);
+        window.addEventListener('keyup', e => keys[e.key] = false);
+        canvas.addEventListener('mousemove', e => {
+            if (!gameRunning) return;
+            const rect = canvas.getBoundingClientRect();
+            jorgini.x = e.clientX - rect.left;
+        });
+
+        let items = [];
+        let floatingTexts = [];
+        let particles = [];
+
+        const goodEmojis = ['🍕', '🍝', '🕺', '🎵', '🔥', '🇮🇹', '👟'];
+        const badEmojis = ['🥦', '⏰', '📉', '📚', '💼'];
+        const brainrotPhrases = [
+            "¡JORGINI BAILARINI!",
+            "¡MAMMA MIA!",
+            "¡PURO FLOW!",
+            "¡TURBO PASTA!",
+            "¡CERO CHAMBA!",
+            "¡BRAINROT MAXIMO!",
+            "¡SIGMA DANCE!"
+        ];
+
+        function spawnItem() {
+            const isGood = Math.random() > 0.3;
+            const emoji = isGood 
+                ? goodEmojis[Math.floor(Math.random() * goodEmojis.length)]
+                : badEmojis[Math.floor(Math.random() * badEmojis.length)];
+            
+            items.push({
+                x: Math.random() * (canvas.width - 60) + 30,
+                y: -40,
+                size: 40,
+                speed: (Math.random() * 3 + 3) + (score / 500),
+                emoji: emoji,
+                isGood: isGood,
+                rotation: 0,
+                rotSpeed: (Math.random() - 0.5) * 0.2
+            });
+        }
+
+        function addFloatingText(text, x, y, color) {
+            floatingTexts.push({ text, x, y, color, life: 60, vy: -2 });
+        }
+
+        function createExplosion(x, y, color) {
+            for (let i = 0; i < 15; i++) {
+                particles.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 10,
+                    vy: (Math.random() - 0.5) * 10,
+                    size: Math.random() * 8 + 4,
+                    color: color,
+                    life: 30
+                });
+            }
+        }
+        function drawJorgini() {
+            ctx.save();
+            ctx.translate(jorgini.x, jorgini.y);
+
+            const bounce = Math.sin(frameCount * 0.25) * 8;
+            const tilt = Math.sin(frameCount * 0.15) * 0.25;
+            ctx.translate(0, bounce);
+            ctx.rotate(tilt);
+
+            if (combo > 2) {
+                ctx.beginPath();
+                ctx.arc(0, 0, 55 + Math.sin(frameCount * 0.3) * 10, 0, Math.PI * 2);
+                ctx.fillStyle = `hsla(${(frameCount * 10) % 360}, 100%, 50%, 0.3)`;
+                ctx.fill();
+            }
+
+            ctx.strokeStyle = '#00ffff';
+            ctx.lineWidth = 8;
+            ctx.lineCap = 'round';
+            const legOffset = Math.sin(frameCount * 0.3) * 20;
+            
+            ctx.beginPath();
+            ctx.moveTo(-10, 20);
+            ctx.lineTo(-20 + legOffset, 55);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(10, 20);
+            ctx.lineTo(20 - legOffset, 55);
+            ctx.stroke();
+
+            ctx.fillStyle = `hsl(${(frameCount * 5) % 360}, 90%, 55%)`;
+            ctx.fillRect(-20, -25, 40, 48);
+
+            ctx.strokeStyle = '#ff00ff';
+            const armY = Math.cos(frameCount * 0.3) * 25;
+            
+            ctx.beginPath();
+            ctx.moveTo(-20, -15);
+            ctx.lineTo(-45, -15 + armY);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(20, -15);
+            ctx.lineTo(45, -15 - armY);
+            ctx.stroke();
+
+            ctx.font = '50px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('😎', 0, -45);
+
+            ctx.font = 'bold 14px Comic Neue';
+            ctx.fillStyle = '#fff';
+            ctx.fillText('JORGINI', 0, -80);
+
+            ctx.restore();
+        }
+
+        function update() {
+            frameCount++;
+
+            if (keys['ArrowLeft'] || keys['a']) jorgini.x -= jorgini.speed;
+            if (keys['ArrowRight'] || keys['d']) jorgini.x += jorgini.speed;
+
+            if (jorgini.x < 40) jorgini.x = 40;
+            if (jorgini.x > canvas.width - 40) jorgini.x = canvas.width - 40;
+
+            if (frameCount % Math.max(15, 40 - Math.floor(score / 100)) === 0) {
+                spawnItem();
+            }
+
+            for (let i = items.length - 1; i >= 0; i--) {
+                let item = items[i];
+                item.y += item.speed;
+                item.rotation += item.rotSpeed;
+
+                const dist = Math.hypot(item.x - jorgini.x, item.y - jorgini.y);
+                if (dist < 55) {
+                    if (item.isGood) {
+                        playSound('good');
+                        score += 10 * combo;
+                        combo++;
+                        screenShake = 5;
+                        createExplosion(item.x, item.y, '#00ffff');
+                        
+                        if (combo % 3 === 0) {
+                            const phrase = brainrotPhrases[Math.floor(Math.random() * brainrotPhrases.length)];
+                            addFloatingText(phrase, jorgini.x, jorgini.y - 90, '#ffff00');
+                        } else {
+                            addFloatingText(`+${10 * (combo-1)}`, item.x, item.y, '#00ff00');
+                        }
+                    } else {
+                        playSound('bad');
+                        lives--;
+                        combo = 1;
+                        screenShake = 20;
+                        createExplosion(item.x, item.y, '#ff0000');
+                        addFloatingText("¡CRINGE! -1 VIDA", jorgini.x, jorgini.y - 90, '#ff0000');
+                    }
+
+                    updateUI();
+                    items.splice(i, 1);
+
+                    if (lives <= 0) {
+                        gameOver();
+                    }
+                    continue;
+                }
+
+                if (item.y > canvas.height + 50) {
+                    if (item.isGood) combo = 1;
+                    updateUI();
+                    items.splice(i, 1);
+                }
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life--;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                let ft = floatingTexts[i];
+                ft.y += ft.vy;
+                ft.life--;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+
+            if (screenShake > 0) screenShake--;
+        }
+
+        function draw() {
+            ctx.save();
+            
+            if (screenShake > 0) {
+                const dx = (Math.random() - 0.5) * screenShake;
+                const dy = (Math.random() - 0.5) * screenShake;
+                ctx.translate(dx, dy);
+            }
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.save();
+            ctx.translate(canvas.width / 2, 0);
+            for (let i = -2; i <= 2; i++) {
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                const angle = i * 0.3 + Math.sin(frameCount * 0.03) * 0.2;
+                ctx.lineTo(Math.sin(angle) * 800, 600);
+                ctx.lineTo(Math.sin(angle + 0.1) * 800, 600);
+                ctx.closePath();
+                ctx.fillStyle = `hsla(${(frameCount * 3 + i * 60) % 360}, 100%, 50%, 0.08)`;
+                ctx.fill();
+            }
+            ctx.restore();
+
+            ctx.fillStyle = '#111';
+            ctx.fillRect(0, canvas.height - 30, canvas.width, 30);
+            for (let x = 0; x < canvas.width; x += 40) {
+                ctx.fillStyle = `hsla(${(x + frameCount * 5) % 360}, 80%, 50%, 0.6)`;
+                ctx.fillRect(x, canvas.height - 30, 38, 30);
+            }
+
+            items.forEach(item => {
+                ctx.save();
+                ctx.translate(item.x, item.y);
+                ctx.rotate(item.rotation);
+                ctx.font = `${item.size}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(item.emoji, 0, 0);
+                ctx.restore();
+            });
+
+            drawJorgini();
+
+            particles.forEach(p => {
+                ctx.fillStyle = p.color;
+                ctx.fillRect(p.x, p.y, p.size, p.size);
+            });
+
+            floatingTexts.forEach(ft => {
+                ctx.font = 'bold 26px Comic Neue';
+                ctx.fillStyle = ft.color;
+                ctx.textAlign = 'center';
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 4;
+                ctx.strokeText(ft.text, ft.x, ft.y);
+                ctx.fillText(ft.text, ft.x, ft.y);
+            });
+
+            ctx.restore();
+        }
+
+        function gameLoop() {
+            if (!gameRunning) return;
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function updateUI() {
+            scoreEl.innerText = score;
+            comboEl.innerText = `FLOW: x${combo}`;
+            livesEl.innerText = '❤️'.repeat(Math.max(0, lives));
+        }
+
+        function startGame() {
+            score = 0;
+            combo = 1;
+            lives = 3;
+            items = [];
+            floatingTexts = [];
+            particles = [];
+            jorgini.x = canvas.width / 2;
+            updateUI();
+            overlay.style.display = 'none';
+            gameRunning = true;
+            gameLoop();
+        }
+
+        function gameOver() {
+            gameRunning = false;
+            overlay.innerHTML = `
+                <h1>¡FIN DEL BAILE!</h1>
+                <p>Jorgini Bailarini perdió el flow.<br>AURA FINAL: <strong>${score}</strong></p>
+                <button onclick="startGame()">BAILAR OTRA VEZ</button>
+            `;
+            overlay.style.display = 'flex';
+        }
+
+        startBtn.addEventListener('click', startGame);
+    </script>
+</body>
+</html>
